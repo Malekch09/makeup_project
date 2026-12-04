@@ -1,0 +1,9 @@
+methode,jitter_immobile_px,erreur_mouvement_px,retard_ms,reduction_jitter_pct
+Brut (sans lissage),0.573,0.682,0.0,0.0
+Moyenne glissante (5 images),0.318,7.998,66.116,44.388
+EMA alpha=0.5,0.374,4.015,33.058,34.619
+EMA alpha=0.2,0.22,14.06,132.231,61.576
+"One Euro (0.3, 0.0)",0.088,28.807,264.463,84.559
+"One Euro (0.5, 0.0)",0.127,24.306,231.405,77.754
+"One Euro (1.0, 0.02) - appli",0.253,3.885,33.058,55.897
+"One Euro (1.0, 0.1)",0.319,1.581,0.0,44.32

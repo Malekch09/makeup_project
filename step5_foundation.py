@@ -3,6 +3,8 @@ import numpy as np
 import mediapipe as mp
 from mediapipe.tasks import python as mp_python
 from mediapipe.tasks.python import vision
+from foundation import Foundation
+from ui_controls import handle_foundation_keys, draw_foundation_info
 
 FACE_OVAL = [10,338,297,332,284,251,389,356,454,323,361,288,397,365,379,378,400,377,152,148,176,149,150,136,172,58,132,93,234,127,162,21,54,103,67,109]
 LEFT_EYE  = [33,246,161,160,159,158,157,173,133,155,154,153,145,144,163,7]
@@ -14,12 +16,10 @@ INNER_LIPS = [78,191,80,81,82,13,312,311,310,415,308,324,318,402,317,14,87,178,8
 CHEEKS = [50, 280]           # use [117, 346] if that looked better for you
 FACE_LEFT, FACE_RIGHT = 234, 454
 
-FOUNDATION_COLOR = (150, 185, 225)  # BGR, light beige. Change to match your skin
-FOUNDATION_STRENGTH = 0.25
-LIP_COLOR = (40, 20, 200)
-LIP_STRENGTH = 0.55
+LIP_COLOR = (60, 45, 170)   # BGR, a softer red
+LIP_STRENGTH = 0.4
 BLUSH_COLOR = (120, 100, 230)
-BLUSH_STRENGTH = 0.35
+BLUSH_STRENGTH = 0.18
 
 options = vision.FaceLandmarkerOptions(
     base_options=mp_python.BaseOptions(model_asset_path="models/face_landmarker.task"),
@@ -27,6 +27,7 @@ options = vision.FaceLandmarkerOptions(
 )
 detector = vision.FaceLandmarker.create_from_options(options)
 cap = cv2.VideoCapture(0)
+foundation = Foundation()
 
 def to_pixels(lm, indices, w, h):
     return np.array([[int(lm[i].x * w), int(lm[i].y * h)] for i in indices], dtype=np.int32)
@@ -60,19 +61,13 @@ while True:
         right = np.array([lm[FACE_RIGHT].x * w, lm[FACE_RIGHT].y * h])
         face_width = np.linalg.norm(right - left)
 
-        # ---- Foundation: face = white, holes (eyes, brows, lips) = black ----
-        skin_mask = np.zeros((h, w), dtype=np.uint8)
-        outline = sort_around_center(to_pixels(lm, FACE_OVAL, w, h))
-        cv2.fillPoly(skin_mask, [outline], 255)
-        for hole in (LEFT_EYE, RIGHT_EYE, LEFT_BROW, RIGHT_BROW, OUTER_LIPS):
-            cv2.fillPoly(skin_mask, [to_pixels(lm, hole, w, h)], 0)
-        k = int(face_width * 0.04) // 2 * 2 + 1
-        skin_mask = cv2.GaussianBlur(skin_mask, (k, k), 0)
-        frame = blend(frame, skin_mask, FOUNDATION_COLOR, FOUNDATION_STRENGTH)
+        # ---- Foundation (full face incl. forehead, matched to skin tone) ----
+        pts = np.array([[p.x * w, p.y * h] for p in lm], dtype=np.float32)
+        frame = foundation.apply(frame, pts)
 
         # ---- Blush ----
         radius = int(face_width * 0.10)
-        blur = int(face_width * 0.20) // 2 * 2 + 1
+        blur = int(face_width * 0.30) // 2 * 2 + 1   # big blur = soft blush, no circles
         blush_mask = np.zeros((h, w), dtype=np.uint8)
         for i in CHEEKS:
             cv2.circle(blush_mask, (int(lm[i].x * w), int(lm[i].y * h)), radius, 255, -1)
@@ -86,9 +81,15 @@ while True:
         lip_mask = cv2.GaussianBlur(lip_mask, (7, 7), 0)
         frame = blend(frame, lip_mask, LIP_COLOR, LIP_STRENGTH)
 
+    else:
+        foundation.reset()
+
+    draw_foundation_info(frame, foundation)
     cv2.imshow("Makeup", frame)
-    if cv2.waitKey(1) & 0xFF == ord("q"):
+    key = cv2.waitKey(1) & 0xFF
+    if key == ord("q"):
         break
+    handle_foundation_keys(key, foundation)
 
 cap.release()
 cv2.destroyAllWindows()

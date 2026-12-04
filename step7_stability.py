@@ -4,6 +4,8 @@ import numpy as np
 import mediapipe as mp
 from mediapipe.tasks import python as mp_python
 from mediapipe.tasks.python import vision
+from foundation import Foundation
+from ui_controls import handle_foundation_keys, draw_foundation_info
 
 FACE_OVAL = [10,338,297,332,284,251,389,356,454,323,361,288,397,365,379,378,400,377,152,148,176,149,150,136,172,58,132,93,234,127,162,21,54,103,67,109]
 LEFT_EYE  = [33,246,161,160,159,158,157,173,133,155,154,153,145,144,163,7]
@@ -17,10 +19,9 @@ RIGHT_LOWER_LID = [263,249,390,373,374,380,381,382,362]
 CHEEKS = [50, 280]           # use [117, 346] if that looked better for you
 FACE_LEFT, FACE_RIGHT = 234, 454
 
-FOUNDATION_COLOR, FOUNDATION_STRENGTH = (150, 185, 225), 0.25
-CONCEALER_COLOR,  CONCEALER_STRENGTH  = (190, 215, 245), 0.35
-BLUSH_COLOR,      BLUSH_STRENGTH      = (120, 100, 230), 0.35
-LIP_COLOR,        LIP_STRENGTH        = (40, 20, 200),   0.55
+CONCEALER_STRENGTH = 0.25   # colour comes from your own skin tone
+BLUSH_COLOR,      BLUSH_STRENGTH      = (120, 100, 230), 0.18
+LIP_COLOR,        LIP_STRENGTH        = (60, 45, 170),   0.4
 
 # ---------------- One Euro filter ----------------
 class OneEuroFilter:
@@ -56,10 +57,6 @@ class OneEuroFilter:
         return x_hat
 
 # ---------------- Helpers ----------------
-def sort_around_center(pts):
-    c = pts.mean(axis=0)
-    return pts[np.argsort(np.arctan2(pts[:, 1] - c[1], pts[:, 0] - c[0]))]
-
 def under_eye_band(lid, drop):
     lower = lid + np.array([0, drop], dtype=np.int32)
     return np.vstack([lid, lower[::-1]])
@@ -75,13 +72,8 @@ def apply_makeup(frame, pts):
     P = lambda idx: pts[idx].astype(np.int32)   # pick some points by number
     face_width = np.linalg.norm(pts[FACE_RIGHT] - pts[FACE_LEFT])
 
-    # Foundation
-    m = np.zeros((h, w), dtype=np.uint8)
-    cv2.fillPoly(m, [sort_around_center(P(FACE_OVAL))], 255)
-    for hole in (LEFT_EYE, RIGHT_EYE, LEFT_BROW, RIGHT_BROW, OUTER_LIPS):
-        cv2.fillPoly(m, [P(hole)], 0)
-    k = int(face_width * 0.04) // 2 * 2 + 1
-    frame = blend(frame, cv2.GaussianBlur(m, (k, k), 0), FOUNDATION_COLOR, FOUNDATION_STRENGTH)
+    # Foundation (full face incl. forehead, matched to skin tone)
+    frame = foundation.apply(frame, pts)
 
     # Concealer
     drop = int(face_width * 0.05)
@@ -89,13 +81,13 @@ def apply_makeup(frame, pts):
     for lid in (LEFT_LOWER_LID, RIGHT_LOWER_LID):
         cv2.fillPoly(m, [under_eye_band(P(lid), drop)], 255)
     k = int(face_width * 0.05) // 2 * 2 + 1
-    frame = blend(frame, cv2.GaussianBlur(m, (k, k), 0), CONCEALER_COLOR, CONCEALER_STRENGTH)
+    frame = blend(frame, cv2.GaussianBlur(m, (k, k), 0), foundation.concealer_bgr(), CONCEALER_STRENGTH)
 
     # Blush
     m = np.zeros((h, w), dtype=np.uint8)
     for i in CHEEKS:
         cv2.circle(m, tuple(P(i)), int(face_width * 0.10), 255, -1)
-    k = int(face_width * 0.20) // 2 * 2 + 1
+    k = int(face_width * 0.30) // 2 * 2 + 1   # big blur = soft blush, no circles
     frame = blend(frame, cv2.GaussianBlur(m, (k, k), 0), BLUSH_COLOR, BLUSH_STRENGTH)
 
     # Lipstick
@@ -112,6 +104,7 @@ options = vision.FaceLandmarkerOptions(
 )
 detector = vision.FaceLandmarker.create_from_options(options)
 cap = cv2.VideoCapture(0)
+foundation = Foundation()
 
 smoother = OneEuroFilter(min_cutoff=1.0, beta=0.02)
 smoothing_on = True
@@ -144,6 +137,7 @@ while True:
         frame = apply_makeup(frame, pts)
     else:
         smoother.reset()
+        foundation.reset()
         prev_pts = None
 
     avg = np.mean(jitters) if jitters else 0.0
@@ -151,6 +145,7 @@ while True:
                 cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 2)
     cv2.putText(frame, f"Jitter: {avg:.2f} px", (10, 50),
                 cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 2)
+    draw_foundation_info(frame, foundation, y=75)
 
     cv2.imshow("Makeup", frame)
     key = cv2.waitKey(1) & 0xFF
@@ -160,6 +155,7 @@ while True:
         smoothing_on = not smoothing_on
         smoother.reset()
         jitters.clear()
+    handle_foundation_keys(key, foundation)
 
 cap.release()
 cv2.destroyAllWindows()

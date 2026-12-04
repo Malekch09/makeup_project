@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Zina — Essayage virtuel de maquillage</title>
+  <meta name="description" content="Essayez virtuellement le maquillage des marques disponibles en Tunisie, pour toutes les carnations.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip-link" href="#panel">Aller aux produits</a>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">✦</span>
+      <div>
+        <h1>Zina</h1>
+        <p class="tagline">Essayage virtuel · pour toutes les carnations</p>
+      </div>
+    </div>
+    <div class="a11y-tools" role="group" aria-label="Accessibilité">
+      <button type="button" id="btn-bigtext" aria-pressed="false">A+ <span class="sr-only">Texte agrandi</span></button>
+      <button type="button" id="btn-contrast" aria-pressed="false">◐ <span class="label">Contraste</span></button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- ================= Camera / photo stage ================= -->
+    <section class="stage" aria-label="Aperçu">
+      <div class="viewport" id="viewport">
+        <canvas id="output" role="img" aria-label="Aperçu de votre visage avec le maquillage"></canvas>
+
+        <div class="start-screen" id="start-screen">
+          <h2>Essayez le maquillage sur vous</h2>
+          <p>Tout se passe sur votre appareil : aucune image n'est envoyée.</p>
+          <div class="start-actions">
+            <button type="button" class="primary" id="btn-camera">📷 Activer la caméra</button>
+            <label class="secondary file-btn">
+              🖼️ Utiliser une photo
+              <input type="file" id="file-input" accept="image/*">
+            </label>
+          </div>
+          <p class="loading" id="loading" hidden>Chargement du modèle…</p>
+        </div>
+      </div>
+
+      <div class="stage-controls" role="group" aria-label="Commandes de l'aperçu">
+        <button type="button" id="btn-compare" aria-pressed="false" disabled>👁️ Avant / Après</button>
+        <button type="button" id="btn-snapshot" disabled>💾 Enregistrer mon look</button>
+        <button type="button" id="btn-reset" disabled>↺ Tout retirer</button>
+      </div>
+
+      <p class="status" id="status" role="status" aria-live="polite"></p>
+    </section>
+
+    <!-- ================= Product panel ================= -->
+    <section class="panel" id="panel" aria-label="Produits">
+      <div class="tabs" role="tablist" aria-label="Catégories de produits" id="tabs"></div>
+      <div id="tab-panels"></div>
+      <p class="note">
+        Marques disponibles en Tunisie. <span class="tn-badge">TN</span> = marque tunisienne.
+        Couleurs approximatives : le rendu réel dépend de votre écran et de la lumière.
+      </p>
+    </section>
+  </main>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
